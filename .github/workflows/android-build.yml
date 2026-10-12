@@ -29,6 +29,8 @@ jobs:
 
       - name: Build web app
         run: pnpm build
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
 
       - name: Sync Capacitor Android
         run: pnpm exec cap sync android
