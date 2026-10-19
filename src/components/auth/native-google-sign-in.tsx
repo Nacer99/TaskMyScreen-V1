@@ -46,7 +46,9 @@ export function NativeGoogleSignIn() {
     try {
       const response = await SocialLogin.login({
   provider: "google",
-  options: {},
+  options: {
+    filterByAuthorizedAccounts: false,
+  },
 });
 
       const token =
