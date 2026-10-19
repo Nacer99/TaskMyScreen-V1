@@ -45,11 +45,9 @@ export function NativeGoogleSignIn() {
 
     try {
       const response = await SocialLogin.login({
-        provider: "google",
-        options: {
-          scopes: ["email", "profile"],
-        },
-      });
+  provider: "google",
+  options: {},
+});
 
       const token =
         "idToken" in response.result ? response.result.idToken : null;

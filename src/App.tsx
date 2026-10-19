@@ -84,14 +84,37 @@ function HomeRedirect() {
 }
 
 
+
 function SignInPage() {
+  const isNative = Capacitor.isNativePlatform();
+
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#0d1117] px-4">
-      {Capacitor.isNativePlatform() && <NativeGoogleSignIn />}
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#0d1117] px-4 py-6">
+      {isNative && (
+        <div className="w-full max-w-[400px]">
+          <NativeGoogleSignIn />
+        </div>
+      )}
+
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        {...(isNative
+          ? {
+              appearance: {
+                elements: {
+                  socialButtonsBlock: "hidden",
+                  socialButtonsBlockButton: "hidden",
+                },
+              },
+            }
+          : {})}
+      />
     </div>
   );
 }
+
 
 
 function SignUpPage() {
