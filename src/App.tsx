@@ -14,6 +14,8 @@ import { Layout } from "@/components/layout";
 import { ThemeProvider } from "@/components/theme-provider";
 import { useSwMessages } from "@/hooks/use-sw-messages";
 import { useRestoreNotificationsFromApi } from "@/hooks/use-restore-notifications";
+import { Capacitor } from "@capacitor/core";
+import { NativeGoogleSignIn } from "@/components/auth/native-google-sign-in";
 
 /** Mounts background services that need Router + QueryClient context */
 function AppServices() {
@@ -81,13 +83,16 @@ function HomeRedirect() {
   );
 }
 
+
 function SignInPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#0d1117] px-4">
+      {Capacitor.isNativePlatform() && <NativeGoogleSignIn />}
       <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
     </div>
   );
 }
+
 
 function SignUpPage() {
   return (
