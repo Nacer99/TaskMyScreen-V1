@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/paypal-api-client-hardening
+      - eval/capacitor-clerk
 
 jobs:
   build-android:
