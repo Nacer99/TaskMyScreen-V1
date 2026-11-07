@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "handleLater",
+    "slug": "handlelater",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.handlelater.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "handlelater",
+    "extra": {
+      "EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID": "1013701012043-5s9gumsjheer86mn4h6pb0n2ocpp4l13.apps.googleusercontent.com",
+      "EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID": "1013701012043-in64h8pnmbcl5scmoelfn5155pbfarhr.apps.googleusercontent.com",
+      "eas": {
+        "projectId": "82569efb-eb3d-47e7-b06c-71e75f9f2079"
+      }
+    },
+    "plugins": [
+      "expo-web-browser",
+      "expo-secure-store",
+      "@clerk/expo",
+      "@clerk/expo-google-signin"
+    ]
+  }
+}

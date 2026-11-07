@@ -1,4 +1,5 @@
 packages:
+  - "apps/*"
   - "packages/*"
   - "public/apps/*"
 
@@ -8,8 +9,11 @@ catalog:
 
 allowBuilds:
   '@clerk/shared': true
+  browser-tabs-lock: true 
+  core-js: true 
   esbuild: true
 
 overrides:
+  "mobile>react": "19.3.0"
   react: "19.2.8"
   react-dom: "19.2.8"
