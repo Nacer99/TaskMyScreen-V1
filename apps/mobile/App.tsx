@@ -1,7 +1,11 @@
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { HandleLaterLogo } from './src/components/HandleLaterLogo';
+import { lightColors } from './src/lib/theme';
 import {
   ActivityIndicator,
+  Alert,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,21 +20,35 @@ import {
   ClerkProvider,
   ClerkLoaded,
   useAuth,
-  useClerk,
-  useUser,
   useSSO,
 } from '@clerk/expo';
 
 import { useSignIn, useSignUp } from '@clerk/expo/legacy';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { StatusBar } from 'expo-status-bar';
+import { File, Paths } from 'expo-file-system';
+import { useIncomingShare } from 'expo-sharing';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { MainApp } from './src/MainApp';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { MAX_SOURCE_BYTES, SUPPORTED_TYPES } from './src/lib/image';
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-function AuthenticatedApp() {
+interface SharedImageProps {
+  sharedImageUri: string | null;
+  onSharedImageConsumed: () => void;
+}
+
+function AuthenticatedApp({
+  initialMode,
+  onBack,
+}: {
+  initialMode: 'sign-in' | 'sign-up';
+  onBack: () => void;
+} & SharedImageProps) {
   const { isLoaded: authLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
-  const { signOut } = useClerk();
 
   const {
     isLoaded: signInLoaded,
@@ -46,7 +64,20 @@ function AuthenticatedApp() {
 
   const { startSSOFlow } = useSSO();
 
-  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [mode, setMode] = useState<'sign-in' | 'sign-up'>(initialMode);
+
+  // Android Back on the auth form returns to the public home screen.
+  useEffect(() => {
+    if (isSignedIn) return;
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+
+    return () => sub.remove();
+  }, [isSignedIn, onBack]);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -81,15 +112,10 @@ function AuthenticatedApp() {
           await setSignInActive({
             session: result.createdSessionId,
           });
-
         } else if (
           result.status === 'needs_second_factor' ||
           result.status === 'needs_client_trust'
         ) {
-          // Device Trust peut renvoyer needs_client_trust.
-          // Le MFA classique peut renvoyer needs_second_factor.
-          // Les deux utilisent ici le même parcours Legacy.
-
           const emailCodeFactor =
             result.supportedSecondFactors?.find(
               (factor) => factor.strategy === 'email_code'
@@ -249,35 +275,10 @@ function AuthenticatedApp() {
     }
   }
 
-  if (!ready) {
+  if (!ready || isSignedIn) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
-      </View>
-    );
-  }
-
-  if (isSignedIn) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.title}>handleLater</Text>
-
-        <Text style={styles.subtitle}>
-          Bienvenue{' '}
-          {user?.firstName ||
-            user?.emailAddresses[0]?.emailAddress}
-        </Text>
-
-        <Pressable
-          style={styles.primaryButton}
-          onPress={() => signOut()}
-        >
-          <Text style={styles.buttonText}>
-            Se déconnecter
-          </Text>
-        </Pressable>
-
-        <StatusBar style="dark" />
       </View>
     );
   }
@@ -291,7 +292,13 @@ function AuthenticatedApp() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>handleLater</Text>
+        <HandleLaterLogo
+          size="medium"
+          primaryColor={lightColors.primary}
+          textColor={lightColors.foreground}
+          align="center"
+          style={{ marginBottom: 12 }}
+        />
 
         <Text style={styles.subtitle}>
           {needsSecondFactor
@@ -457,6 +464,177 @@ function AuthenticatedApp() {
   );
 }
 
+/**
+ * Public home -> auth form -> app.
+ * Incoming Android images are retained while the user authenticates.
+ */
+function Gate() {
+  const { isSignedIn } = useAuth();
+
+  const [screen, setScreen] = useState<'home' | 'sign-in' | 'sign-up'>('home');
+  const [sharedImageUri, setSharedImageUri] = useState<string | null>(null);
+
+  const {
+    resolvedSharedPayloads,
+    clearSharedPayloads,
+    isResolving,
+  } = useIncomingShare();
+
+  const processingShare = useRef(false);
+  const handledShare = useRef<string | null>(null);
+
+  const onSharedImageConsumed = useCallback(() => {
+    setSharedImageUri(null);
+  }, []);
+
+  useEffect(() => {
+    if (isSignedIn) {
+      setScreen('home');
+    }
+  }, [isSignedIn]);
+
+  // Receive one shared image, validate it, and copy it before clearing Expo's temporary payload.
+  useEffect(() => {
+    if (
+      isResolving ||
+      resolvedSharedPayloads.length === 0 ||
+      processingShare.current
+    ) {
+      return;
+    }
+
+    const payload = resolvedSharedPayloads.find(
+      (item) => item.contentType === 'image' && !!item.contentUri
+    );
+
+    if (!payload || !payload.contentUri) {
+      clearSharedPayloads();
+      return;
+    }
+
+    // Capture narrowed values before entering the asynchronous function.
+    const sharedPayload = payload;
+    const contentUri = sharedPayload.contentUri as string;
+    const contentMimeType =
+      sharedPayload.contentMimeType ??
+      sharedPayload.mimeType ??
+      '';
+    const contentSize = sharedPayload.contentSize;
+
+    const shareKey = contentUri;
+
+    if (handledShare.current === shareKey) {
+      clearSharedPayloads();
+      return;
+    }
+
+    handledShare.current = shareKey;
+    processingShare.current = true;
+
+    async function saveSharedImage() {
+      try {
+        const mimeType = contentMimeType
+          .split(';')[0]
+          .trim()
+          .toLowerCase();
+
+        if (!SUPPORTED_TYPES.has(mimeType)) {
+          Alert.alert(
+            'Unsupported file type',
+            'Use JPEG, PNG, WebP or GIF.'
+          );
+          return;
+        }
+
+        if (
+          contentSize != null &&
+          contentSize > MAX_SOURCE_BYTES
+        ) {
+          Alert.alert(
+            'Image too large',
+            'Maximum size is 5MB.'
+          );
+          return;
+        }
+
+        const extension =
+          mimeType === 'image/jpeg'
+            ? 'jpg'
+            : mimeType.split('/')[1];
+
+        const source = new File(contentUri);
+
+        const destination = new File(
+          Paths.cache,
+          `handlelater-shared-${Date.now()}.${extension}`
+        );
+
+        // Copy first: clearSharedPayloads() deletes Expo's temporary shared file.
+        await source.copy(destination);
+
+        if (destination.size > MAX_SOURCE_BYTES) {
+          Alert.alert(
+            'Image too large',
+            'Maximum size is 5MB.'
+          );
+          return;
+        }
+
+        setSharedImageUri(destination.uri);
+
+        if (!isSignedIn) {
+          setScreen((current) =>
+            current === 'home' ? 'sign-in' : current
+          );
+        }
+      } catch {
+        Alert.alert(
+          'Unable to open image',
+          'The shared image could not be copied. Please try sharing it again.'
+        );
+      } finally {
+        clearSharedPayloads();
+        processingShare.current = false;
+      }
+    }
+
+    saveSharedImage();
+  }, [
+    resolvedSharedPayloads,
+    isResolving,
+    clearSharedPayloads,
+    isSignedIn,
+  ]);
+
+  if (isSignedIn) {
+    return (
+      <MainApp
+        sharedImageUri={sharedImageUri}
+        onSharedImageConsumed={onSharedImageConsumed}
+      />
+    );
+  }
+
+  if (screen === 'home') {
+    return (
+      <HomeScreen
+        onSignIn={() => setScreen('sign-in')}
+        onCreateAccount={() => setScreen('sign-up')}
+      />
+    );
+  }
+
+  return (
+    <AuthenticatedApp
+      key={screen}
+      initialMode={screen}
+      onBack={() => setScreen('home')}
+      sharedImageUri={sharedImageUri}
+      onSharedImageConsumed={onSharedImageConsumed}
+    />
+  );
+}
+
 export default function App() {
   if (!publishableKey) {
     return (
@@ -469,14 +647,16 @@ export default function App() {
   }
 
   return (
-    <ClerkProvider
-      publishableKey={publishableKey}
-      tokenCache={tokenCache}
-    >
-      <ClerkLoaded>
-        <AuthenticatedApp />
-      </ClerkLoaded>
-    </ClerkProvider>
+    <SafeAreaProvider>
+      <ClerkProvider
+        publishableKey={publishableKey}
+        tokenCache={tokenCache}
+      >
+        <ClerkLoaded>
+          <Gate />
+        </ClerkLoaded>
+      </ClerkProvider>
+    </SafeAreaProvider>
   );
 }
 
