@@ -32,7 +32,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <div className="bg-primary/10 p-1.5 rounded-md">
                 <CheckSquare className="w-5 h-5 text-primary" />
               </div>
-              <span className="font-bold text-lg tracking-tight">TaskMyScreen</span>
+              <span className="font-bold text-lg tracking-tight"><span>Handle</span><span className="text-primary underline decoration-black underline-offset-2">Later</span></span>
             </Link>
             {isPro && (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary uppercase tracking-wide">

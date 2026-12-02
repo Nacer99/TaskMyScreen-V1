@@ -1,6 +1,6 @@
 {
-  "name": "TaskMyScreen",
-  "short_name": "TaskMyScreen",
+  "name": "HandleLater",
+  "short_name": "HandleLater",
   "description": "Personal task manager with smart reminders",
   "start_url": "/",
   "scope": "/",
